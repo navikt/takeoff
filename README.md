@@ -34,11 +34,14 @@ Lenken peker på klonen din, så du oppdaterer skriptet med `git pull` i mappa d
 ```bash
 SSH_KEY=~/.ssh/id_ed25519
 APPS=(Slack "Microsoft Teams")
-MEETING_URL="https://teams.microsoft.com/l/meetup-join/..."
-REPOS=(~/git/mitt-repo)
+MEETING_URL="zoommtg://zoom.us/join?action=join&confno=123456789"
+MEETING_UNTIL=17
 NAIS=1
 BROWSER="Google Chrome"
+COLIMA=1
 UPDATE=brew
+PRIVILEGES=1
+COMMANDS=("cd ~/git/metarepo && just pull")
 ```
 
 Vil du ha konfigfila et annet sted, setter du `TAKEOFF_CONFIG`. Konfigfila er din egen og blir ikke berørt når du oppdaterer skriptet.

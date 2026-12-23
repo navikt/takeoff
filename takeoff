@@ -1,6 +1,7 @@
 #!/bin/bash
-# Morning routine for your work Mac: starts apps, pulls repos, connects naisdevice,
-# logs in to gcloud and Nais, and updates tools.
+# Morning routine for your work Mac: starts apps, opens your daily meeting, pulls repos,
+# connects naisdevice, logs in to gcloud and Nais, runs your own commands, starts colima
+# and updates tools.
 #
 #   takeoff           run the routine
 #   takeoff --init    create a config file with explanations to customise
@@ -24,6 +25,8 @@ write_config() {
 # Config for takeoff. This file is a bash script sourced by takeoff.
 # Every step is off until you uncomment it. Adjust the values to your setup.
 
+# --- Start of the day ---
+
 # SSH key to add to ssh-agent (passphrase from the macOS keychain).
 #SSH_KEY=~/.ssh/id_ed25519
 
@@ -32,14 +35,14 @@ write_config() {
 
 # Meeting to open in the morning, e.g. a daily standup. Teams, Zoom or any link.
 #MEETING_URL="https://teams.microsoft.com/l/meetup-join/..."
+#MEETING_URL="zoommtg://zoom.us/join?action=join&confno=123456789"
 # The meeting is not opened from this hour on.
 #MEETING_UNTIL=17
 
 # Git repos to pull (fast-forward only, so local changes are never merged).
 #REPOS=(~/git/my-repo ~/git/another-repo)
 
-# Commands to run near the end, one per entry. Run with bash -c in your home directory.
-#COMMANDS=("cd ~/git/my-repo && make setup")
+# --- Nais ---
 
 # Connect naisdevice and log in to gcloud and Nais.
 #NAIS=1
@@ -48,8 +51,12 @@ write_config() {
 # Only used with NAIS=1. Use the app name, e.g. "Google Chrome", Firefox, Vivaldi or Arc.
 #BROWSER="Google Chrome"
 
+# --- Docker ---
+
 # Start colima (Docker runtime).
 #COLIMA=1
+
+# --- Updates ---
 
 # Update tools at the end with brew or topgrade.
 # topgrade runs without asking, but skips macOS updates unless MACOS_UPDATE=1.
@@ -58,6 +65,12 @@ write_config() {
 #MACOS_UPDATE=1
 # Grant temporary admin rights with Privileges while updating (skipped if already admin).
 #PRIVILEGES=1
+
+# --- Your own commands ---
+
+# Commands to run, one per entry. Run with bash -c in your home directory,
+# after the Nais step and before colima and updates.
+#COMMANDS=("cd ~/git/metarepo && just pull") # just: https://just.systems
 EOF
     printf 'Created config file:\n  %s\nOpen it and uncomment the steps you want.\n' "$config"
 }
