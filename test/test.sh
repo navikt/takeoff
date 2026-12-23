@@ -150,6 +150,8 @@ check "uten konfigfil henvises til --init" contains "takeoff --init"
 check "uten konfigfil kjøres ingenting" nothing_called
 run --init
 check "--init lager gyldig konfig" bash -n "$T/config"
+check "--init skriver stien alene på en linje" grep -qxF "  $T/config" "$T/out"
+check "--init lager ikke tom konfig" grep -q "^#NAIS=1$" "$T/config"
 run
 check "fersk konfig avslutter med 0" test "$status" -eq 0
 check "fersk konfig sier at ingen steg er på" contains "No steps enabled"

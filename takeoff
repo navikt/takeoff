@@ -16,7 +16,7 @@ config="${TAKEOFF_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/takeoff/config}"
 
 write_config() {
     if [[ -e $config ]]; then
-        echo "$config already exists, leaving it alone" >&2
+        printf 'Config file already exists, leaving it alone:\n  %s\n' "$config" >&2
         exit 1
     fi
     mkdir -p "$(dirname "$config")"
@@ -59,7 +59,7 @@ write_config() {
 # Grant temporary admin rights with Privileges while updating (skipped if already admin).
 #PRIVILEGES=1
 EOF
-    echo "Created $config. Open it and uncomment the steps you want."
+    printf 'Created config file:\n  %s\nOpen it and uncomment the steps you want.\n' "$config"
 }
 
 case ${1:-} in
@@ -92,7 +92,7 @@ MACOS_UPDATE=0
 PRIVILEGES=0
 
 if [[ ! -f $config ]]; then
-    echo "No config file found ($config). Create one with: $(basename "$0") --init" >&2
+    printf 'No config file found at:\n  %s\nCreate one with: %s --init\n' "$config" "$(basename "$0")" >&2
     exit 1
 fi
 # shellcheck source=/dev/null
@@ -100,7 +100,7 @@ source "$config"
 
 if [[ -z $SSH_KEY && ${#APPS[@]} -eq 0 && -z $MEETING_URL && ${#REPOS[@]} -eq 0 &&
     ${#COMMANDS[@]} -eq 0 && $NAIS != 1 && $COLIMA != 1 && -z $UPDATE ]]; then
-    echo "No steps enabled. Uncomment the steps you want in $config"
+    printf 'No steps enabled. Uncomment the steps you want in:\n  %s\n' "$config"
     exit 0
 fi
 
