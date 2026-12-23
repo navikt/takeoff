@@ -148,6 +148,23 @@ printf 'UPDATE=topgrade\nMACOS_UPDATE=1\n' >"$T/config"
 run
 check "topgrade oppdaterer macOS med MACOS_UPDATE=1" called "topgrade --sudoloop --yes --no-ask-retry"
 
+echo "# Naisdevice får tidsavbrudd, men resten av rutinen fortsetter"
+printf 'NAIS=1\nNAIS_CONNECT_TIMEOUT=1\nCOLIMA=1\n' >"$T/config"
+stub nais '
+case "$*" in
+    "device status") exit 1 ;;
+    "device connect") exec sleep 30 ;;
+esac'
+run
+check "bruker tidsgrensen i konfigfila" contains "naisdevice connection timed out (limit: 1 s)"
+check "rapporterer en feil ved tidsavbrudd" test "$status" -eq 1
+check "hopper over innlogging" not_called "nais auth status --output json"
+check "starter colima etter tidsavbrudd" called "colima start"
+printf 'NAIS=1\nNAIS_CONNECT_TIMEOUT=0\n' >"$T/config"
+run
+check "avviser en ugyldig tidsgrense" contains "NAIS_CONNECT_TIMEOUT must be a positive number of seconds"
+check "kobler ikke til med ugyldig tidsgrense" not_called "nais device connect"
+
 echo "# Mangler nais-verktøyene"
 printf 'NAIS=1\n' >"$T/config"
 rm "$T/stub/nais" "$T/stub/gcloud"

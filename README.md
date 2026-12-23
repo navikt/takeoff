@@ -58,6 +58,7 @@ Stegene kjøres i denne rekkefølgen:
 | `MEETING_URL` | Åpner et fast møte, men bare fra kl. `MEETING_FROM` (standard 0) og til kl. `MEETING_UNTIL` (standard 17) | |
 | `REPOS` | Puller repoer, bare fast-forward | `git` |
 | `NAIS=1` | Kobler til [naisdevice](https://doc.nais.io/operate/naisdevice/) og logger inn i gcloud og Nais hvis innloggingen har gått ut | naisdevice, `nais`, `gcloud`, `jq` |
+| `NAIS_CONNECT_TIMEOUT` | Hvor mange sekunder `takeoff` venter på `nais device connect`. Standard er 30 sekunder. | `NAIS=1` |
 | `BROWSER` | Spør om nettleseren skal startes på nytt når naisdevice kobles til (standard er nei) | `NAIS=1` |
 | `COMMANDS` | Kjører egne kommandoer i hjemmemappa | |
 | `COLIMA=1` | Starter colima | `colima` |
