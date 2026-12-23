@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+.DS_Store
+.idea/
+.vscode/

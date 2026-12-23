@@ -1,0 +1,30 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installer shfmt
+        run: sudo apt-get update -q && sudo apt-get install -y -q shfmt
+      - run: shellcheck takeoff test/test.sh
+      - run: shfmt -d -i 4 -ci takeoff test/test.sh
+
+  test:
+    # macOS, så testene kjører med bash 3.2 og de samme verktøyene som brukerne har.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: test/test.sh

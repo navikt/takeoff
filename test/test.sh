@@ -1,0 +1,170 @@
+#!/bin/bash
+# Røyktest for takeoff. Kjører skriptet mot falske versjoner av open, osascript,
+# nais, gcloud, brew, colima og PrivilegesCLI, så ingenting ekte startes.
+#
+#   test/test.sh
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+takeoff="$root/takeoff"
+T="$(mktemp -d "${TMPDIR:-/tmp}/takeoff-test.XXXXXX")"
+trap 'rm -rf "$T"' EXIT
+
+export HOME="$T/home" NO_COLOR=1
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+mkdir -p "$HOME" "$T/stub"
+calls="$T/calls"
+
+stub() {
+    printf '#!/bin/bash\necho "%s $*" >>"%s"\n%s\n' "$1" "$calls" "${2:-}" >"$T/stub/$1"
+    chmod +x "$T/stub/$1"
+}
+stub open
+stub osascript 'echo false'
+stub pgrep 'exit 1'
+stub gcloud
+stub colima 'exit 1'
+stub brew
+stub topgrade
+stub softwareupdate
+stub PrivilegesCLI
+stub id 'echo staff'
+stub nais '
+case "$*" in
+    "device status") exit 1 ;;
+    "auth status --output json") echo "{\"nais\":{\"status\":\"not_logged_in\"},\"gcloud\":{\"status\":\"authenticated\"}}" ;;
+esac'
+
+failures=0
+check() {
+    local desc="$1"
+    shift
+    if "$@"; then
+        echo "ok   $desc"
+    else
+        echo "FEIL $desc"
+        failures=$((failures + 1))
+    fi
+}
+called() { grep -qxF -- "$1" "$calls"; }
+not_called() { ! grep -qF -- "$1" "$calls"; }
+nothing_called() { test ! -s "$calls"; }
+contains() { grep -qF -- "$1" "$T/out"; }
+not_contains() { ! contains "$1"; }
+
+run() {
+    : >"$calls"
+    set +e
+    # Bare stubbene og systemverktøyene, så ekte nais, gcloud, brew o.l. aldri kjøres.
+    PATH="$T/stub:/usr/bin:/bin" TAKEOFF_CONFIG="$T/config" "$takeoff" "$@" </dev/null >"$T/out" 2>&1
+    status=$?
+    set -e
+}
+
+git init -q "$T/origin"
+git -C "$T/origin" commit -q --allow-empty -m første
+git clone -q "$T/origin" "$T/repo"
+git -C "$T/origin" commit -q --allow-empty -m andre
+
+cat >"$T/config" <<EOF
+NAIS=1
+APPS=(Slack "Microsoft Outlook")
+MEETING_URL="https://example.com/møte"
+MEETING_UNTIL=24
+REPOS=("$T/repo" "$T/finnes-ikke")
+COMMANDS=("echo hei >\$HOME/kommando" "false")
+COLIMA=1
+UPDATE=brew
+EOF
+
+echo "# Hele rutinen"
+run
+check "avslutter med 1 når noe feiler" test "$status" -eq 1
+check "starter apper" called "open -a Microsoft Outlook"
+check "åpner møtet" called "open https://example.com/møte"
+check "puller repoet" test "$(git -C "$T/repo" rev-list --count HEAD)" -eq 2
+check "rapporterer repo som mangler" contains "could not pull $T/finnes-ikke"
+check "starter naisdevice og kobler til" called "nais device connect"
+check "logger inn i Nais når det trengs" called "nais auth login --nais"
+check "logger ikke inn i gcloud når det er gyldig" not_called "gcloud auth login"
+check "kjører egne kommandoer i hjemmemappa" test -f "$HOME/kommando"
+check "rapporterer kommando som feiler" contains "failed: false"
+check "starter colima" called "colima start"
+check "oppdaterer med brew" called "brew upgrade"
+check "oppdaterer ikke macOS uten MACOS_UPDATE" not_called "softwareupdate"
+
+echo "# Møtet åpnes ikke etter MEETING_UNTIL"
+echo "MEETING_UNTIL=0 REPOS=() COMMANDS=() NAIS=0 COLIMA=0 UPDATE=" >>"$T/config"
+run
+check "avslutter med 0" test "$status" -eq 0
+check "åpner ikke møtet" not_called "open https://example.com/møte"
+check "melder takeoff complete" contains "Takeoff complete"
+
+echo "# Privileges fjernes også når oppdateringen feiler"
+printf 'UPDATE=brew\nPRIVILEGES=1\n' >"$T/config"
+stub brew 'exit 1'
+run
+check "avslutter med 1" test "$status" -eq 1
+check "gir admin-rettigheter" called "PrivilegesCLI --add"
+check "fjerner admin-rettigheter" called "PrivilegesCLI --remove"
+check "rapporterer feilet oppdatering" contains "update with brew failed"
+
+echo "# Privileges rører ikke den som allerede er admin"
+stub id 'echo staff admin'
+stub brew
+run
+check "gir ikke admin-rettigheter" not_called "PrivilegesCLI"
+
+echo "# MEETING_UNTIL med ledende null"
+printf 'MEETING_URL=https://example.com/m\nMEETING_UNTIL=09\n' >"$T/config"
+run
+check "godtar 09" test "$status" -eq 0
+check "leser ikke 09 som oktaltall" not_contains "value too great for base"
+printf 'MEETING_URL=https://example.com/m\nMEETING_UNTIL=ni\n' >"$T/config"
+run
+check "avviser ugyldig MEETING_UNTIL" contains "MEETING_UNTIL must be an hour"
+
+echo "# macOS-oppdateringer er valgfrie"
+printf 'UPDATE=brew\nMACOS_UPDATE=1\n' >"$T/config"
+run
+check "brew oppdaterer macOS med MACOS_UPDATE=1" called "softwareupdate --install --all"
+printf 'UPDATE=topgrade\n' >"$T/config"
+run
+check "topgrade hopper over macOS som standard" called "topgrade --disable system --sudoloop --yes --no-ask-retry"
+printf 'UPDATE=topgrade\nMACOS_UPDATE=1\n' >"$T/config"
+run
+check "topgrade oppdaterer macOS med MACOS_UPDATE=1" called "topgrade --sudoloop --yes --no-ask-retry"
+
+echo "# Mangler nais-verktøyene"
+printf 'NAIS=1\n' >"$T/config"
+rm "$T/stub/nais" "$T/stub/gcloud"
+run
+check "hopper over med advarsel" contains "missing: nais gcloud"
+
+echo "# Alt er valgfritt"
+rm "$T/config"
+run
+check "uten konfigfil avslutter med 1" test "$status" -eq 1
+check "uten konfigfil henvises til --init" contains "takeoff --init"
+check "uten konfigfil kjøres ingenting" nothing_called
+run --init
+check "--init lager gyldig konfig" bash -n "$T/config"
+run
+check "fersk konfig avslutter med 0" test "$status" -eq 0
+check "fersk konfig sier at ingen steg er på" contains "No steps enabled"
+check "fersk konfig kjører ingenting" nothing_called
+
+echo "# --init, --help og ukjent argument"
+run --init
+check "--init overskriver ikke" test "$status" -eq 1
+run --help
+check "--help viser bruk" contains "takeoff --init"
+run --tull
+check "ukjent argument gir 2" test "$status" -eq 2
+
+if ((failures > 0)); then
+    echo "$failures test(er) feilet"
+    exit 1
+fi
+echo "Alle tester gikk bra"

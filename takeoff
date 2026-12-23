@@ -1,0 +1,357 @@
+#!/bin/bash
+# Morning routine for your work Mac: starts apps, pulls repos, connects naisdevice,
+# logs in to gcloud and Nais, and updates tools.
+#
+#   takeoff           run the routine
+#   takeoff --init    create a config file with explanations to customise
+#   takeoff --help    show this text
+#
+# Config is read from ~/.config/takeoff/config (override with TAKEOFF_CONFIG).
+# Every step is off until you enable it in the config file.
+# A failing step does not stop the rest. Failures are listed at the end.
+set -euo pipefail
+IFS=$'\n\t'
+
+config="${TAKEOFF_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/takeoff/config}"
+
+write_config() {
+    if [[ -e $config ]]; then
+        echo "$config already exists, leaving it alone" >&2
+        exit 1
+    fi
+    mkdir -p "$(dirname "$config")"
+    cat >"$config" <<'EOF'
+# Config for takeoff. This file is a bash script sourced by takeoff.
+# Every step is off until you uncomment it. Adjust the values to your setup.
+
+# SSH key to add to ssh-agent (passphrase from the macOS keychain).
+#SSH_KEY=~/.ssh/id_ed25519
+
+# Apps to start unless already running. Use the name as shown in /Applications.
+#APPS=(Slack "Microsoft Teams")
+
+# Meeting to open in the morning, e.g. a daily standup. Teams, Zoom or any link.
+#MEETING_URL="https://teams.microsoft.com/l/meetup-join/..."
+# The meeting is not opened from this hour on.
+#MEETING_UNTIL=17
+
+# Git repos to pull (fast-forward only, so local changes are never merged).
+#REPOS=(~/git/my-repo ~/git/another-repo)
+
+# Commands to run near the end, one per entry. Run with bash -c in your home directory.
+#COMMANDS=("cd ~/git/my-repo && make setup")
+
+# Connect naisdevice and log in to gcloud and Nais.
+#NAIS=1
+
+# Browser to offer restarting after naisdevice connects, so internal sites work.
+# Only used with NAIS=1. Use the app name, e.g. "Google Chrome", Firefox, Vivaldi or Arc.
+#BROWSER="Google Chrome"
+
+# Start colima (Docker runtime).
+#COLIMA=1
+
+# Update tools at the end with brew or topgrade.
+# topgrade runs without asking, but skips macOS updates unless MACOS_UPDATE=1.
+#UPDATE=brew
+# Also install macOS updates (softwareupdate). Requires UPDATE. May need a restart afterwards.
+#MACOS_UPDATE=1
+# Grant temporary admin rights with Privileges while updating (skipped if already admin).
+#PRIVILEGES=1
+EOF
+    echo "Created $config. Open it and uncomment the steps you want."
+}
+
+case ${1:-} in
+    -h | --help)
+        sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0"
+        exit
+        ;;
+    --init)
+        write_config
+        exit
+        ;;
+    "") ;;
+    *)
+        echo "Unknown argument: $1 (see --help)" >&2
+        exit 2
+        ;;
+esac
+
+SSH_KEY=
+APPS=()
+MEETING_URL=
+MEETING_UNTIL=17
+REPOS=()
+COMMANDS=()
+NAIS=0
+BROWSER=
+COLIMA=0
+UPDATE=
+MACOS_UPDATE=0
+PRIVILEGES=0
+
+if [[ ! -f $config ]]; then
+    echo "No config file found ($config). Create one with: $(basename "$0") --init" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null
+source "$config"
+
+if [[ -z $SSH_KEY && ${#APPS[@]} -eq 0 && -z $MEETING_URL && ${#REPOS[@]} -eq 0 &&
+    ${#COMMANDS[@]} -eq 0 && $NAIS != 1 && $COLIMA != 1 && -z $UPDATE ]]; then
+    echo "No steps enabled. Uncomment the steps you want in $config"
+    exit 0
+fi
+
+failed=()
+
+step() {
+    if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+        printf '\033[1;34m==>\033[0;1m %s\033[0m\n' "$*"
+    else
+        printf '==> %s\n' "$*"
+    fi
+}
+
+warn() {
+    echo "Warning: $*" >&2
+}
+
+fail() {
+    warn "$1"
+    failed+=("$1")
+}
+
+have() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+app_running() {
+    [[ $(osascript -e "application \"$1\" is running" 2>/dev/null) == true ]]
+}
+
+is_admin() {
+    [[ " $(id -Gn) " == *" admin "* ]]
+}
+
+load_ssh_key() {
+    [[ -n $SSH_KEY ]] || return 0
+    step "SSH key"
+    if [[ ! -f $SSH_KEY ]]; then
+        fail "SSH key not found: $SSH_KEY"
+        return
+    fi
+    # Apples ssh-add, siden Homebrew sin ikke kjenner --apple-use-keychain.
+    /usr/bin/ssh-add --apple-use-keychain "$SSH_KEY" || fail "could not add SSH key"
+}
+
+start_apps() {
+    local app
+    [[ ${#APPS[@]} -gt 0 || -n $MEETING_URL ]] || return 0
+    step "Apps"
+    for app in ${APPS[@]+"${APPS[@]}"}; do
+        if app_running "$app"; then
+            echo "$app is already running"
+        else
+            echo "Starting $app"
+            open -a "$app" || fail "could not start $app"
+        fi
+    done
+    if [[ -n $MEETING_URL ]]; then
+        if ! [[ $MEETING_UNTIL =~ ^[0-9]{1,2}$ ]]; then
+            fail "MEETING_UNTIL must be an hour (0-24), got: $MEETING_UNTIL"
+        elif ((10#$(date +%H) >= 10#$MEETING_UNTIL)); then
+            echo "Past $MEETING_UNTIL:00, not opening the meeting"
+        else
+            echo "Opening the meeting"
+            open "$MEETING_URL" || fail "could not open the meeting"
+        fi
+    fi
+}
+
+pull_repos() {
+    local repo
+    [[ ${#REPOS[@]} -gt 0 ]] || return 0
+    step "Repos"
+    for repo in "${REPOS[@]}"; do
+        echo "$repo"
+        git -C "$repo" pull --ff-only --quiet || fail "could not pull $repo"
+    done
+}
+
+# nais device status avslutter med 0 bare når enheten er tilkoblet. Med --quiet
+# avslutter den med 0 så snart agenten svarer, uansett tilstand.
+# Agenten bruker litt tid på å starte, og connect feiler hvis den ikke svarer ennå.
+connect_naisdevice() {
+    local i
+    step "naisdevice"
+    if nais device status >/dev/null 2>&1; then
+        echo "Already connected"
+        return
+    fi
+    if ! pgrep -f naisdevice-agent >/dev/null; then
+        echo "Starting naisdevice"
+        open -a naisdevice
+    fi
+    if ! nais device status --quiet >/dev/null 2>&1; then
+        echo "Waiting for the naisdevice agent …"
+        for ((i = 0; i < 30; i++)); do
+            sleep 1
+            nais device status --quiet >/dev/null 2>&1 && break
+        done
+    fi
+    echo "Connecting"
+    nais device connect || return
+    restart_browser
+}
+
+# Nettleseren beholder tilkoblinger fra før tunnelen kom opp, så interne sider
+# svarer ikke før den er startet på nytt. Spør bare når noen kan svare.
+restart_browser() {
+    local answer i
+    [[ -n $BROWSER ]] || return 0
+    app_running "$BROWSER" || return 0
+    [[ -t 0 ]] || return 0
+    read -r -p "Restart $BROWSER? [y/N] " answer
+    [[ $answer =~ ^[Yy] ]] || return 0
+    osascript -e "quit app \"$BROWSER\""
+    for ((i = 0; i < 20; i++)); do
+        app_running "$BROWSER" || break
+        sleep 0.5
+    done
+    if app_running "$BROWSER"; then
+        warn "$BROWSER did not quit, restart it yourself"
+        return 0
+    fi
+    open -a "$BROWSER"
+}
+
+# Status (authenticated, not_logged_in, ...) for "nais" eller "gcloud".
+# nais auth status avslutter med feil ved check_failed, men skriver fortsatt JSON.
+nais_auth_state() {
+    { nais auth status --output json 2>/dev/null || true; } | jq -r --arg p "$1" '.[$p].status // "unknown"'
+}
+
+# nais auth status sjekker bare at gcloud har konto og ADC-fil, ikke at tokenene
+# er gyldige. Be om token for å fange utløpt innlogging.
+gcloud_tokens_valid() {
+    gcloud auth print-access-token --quiet >/dev/null 2>&1 &&
+        gcloud auth application-default print-access-token --quiet >/dev/null 2>&1
+}
+
+# gcloud kalles direkte fordi nais auth login skjuler all output fra gcloud
+# (uten -v). Åpnes ikke nettleseren, får vi da se URL-en.
+nais_login() {
+    step "gcloud"
+    if [[ $(nais_auth_state gcloud) != authenticated ]] || ! gcloud_tokens_valid; then
+        echo "Logging in"
+        gcloud auth login --update-adc || fail "could not log in to gcloud"
+    else
+        echo "Already logged in"
+    fi
+
+    step "Nais"
+    if [[ $(nais_auth_state nais) != authenticated ]]; then
+        echo "Logging in"
+        nais auth login --nais || fail "could not log in to Nais"
+    else
+        echo "Already logged in"
+    fi
+}
+
+nais_steps() {
+    local cmd missing=()
+    [[ $NAIS == 1 ]] || return 0
+    for cmd in nais gcloud jq; do
+        have "$cmd" || missing+=("$cmd")
+    done
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        fail "skipping naisdevice and login, missing: $(
+            IFS=' '
+            echo "${missing[*]}"
+        )"
+        return
+    fi
+    connect_naisdevice || fail "could not connect naisdevice"
+    nais_login
+}
+
+run_commands() {
+    local cmd
+    [[ ${#COMMANDS[@]} -gt 0 ]] || return 0
+    step "Commands"
+    for cmd in "${COMMANDS[@]}"; do
+        echo "\$ $cmd"
+        (cd ~ && bash -c "$cmd") || fail "failed: $cmd"
+    done
+}
+
+start_colima() {
+    [[ $COLIMA == 1 ]] || return 0
+    step "colima"
+    if ! have colima; then
+        fail "colima is not installed"
+    elif colima status >/dev/null 2>&1; then
+        echo "Already running"
+    else
+        colima start || fail "could not start colima"
+    fi
+}
+
+update_tools() {
+    [[ -n $UPDATE ]] || return 0
+    step "Updating with $UPDATE"
+    case $UPDATE in
+        brew | topgrade) ;;
+        *)
+            fail "unknown UPDATE=$UPDATE (use brew or topgrade)"
+            return
+            ;;
+    esac
+    if ! have "$UPDATE"; then
+        fail "$UPDATE is not installed"
+        return
+    fi
+    if [[ $PRIVILEGES == 1 ]] && ! have PrivilegesCLI; then
+        fail "PrivilegesCLI not found in PATH"
+        return
+    fi
+    # Underskall, så trap-en som fjerner admin-rettighetene gjelder bare her.
+    # set -e virker ikke i et underskall i en ||-liste, derfor eksplisitt exit.
+    (
+        # Den som allerede er admin, skal ikke miste rettighetene etterpå.
+        if [[ $PRIVILEGES == 1 ]] && ! is_admin; then
+            PrivilegesCLI --add || exit
+            trap 'PrivilegesCLI --remove' EXIT
+        fi
+        if [[ $UPDATE == topgrade ]]; then
+            # macOS-oppdateringer er av med mindre MACOS_UPDATE=1, siden de ofte styres av MDM.
+            if [[ $MACOS_UPDATE == 1 ]]; then
+                topgrade --sudoloop --yes --no-ask-retry
+            else
+                topgrade --disable system --sudoloop --yes --no-ask-retry
+            fi
+        else
+            brew update && brew upgrade || exit
+            if [[ $MACOS_UPDATE == 1 ]]; then
+                softwareupdate --install --all
+            fi
+        fi
+    ) || fail "update with $UPDATE failed"
+}
+
+load_ssh_key
+start_apps
+pull_repos
+nais_steps
+run_commands
+start_colima
+update_tools
+
+if [[ ${#failed[@]} -gt 0 ]]; then
+    step "Done, but something failed:"
+    printf '  - %s\n' "${failed[@]}" >&2
+    exit 1
+fi
+step "Takeoff complete"
