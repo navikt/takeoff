@@ -35,6 +35,7 @@ Lenken peker på klonen din, så du oppdaterer skriptet med `git pull` i mappa d
 SSH_KEY=~/.ssh/id_ed25519
 APPS=(Slack "Microsoft Teams")
 MEETING_URL="zoommtg://zoom.us/join?action=join&confno=123456789"
+MEETING_FROM=8
 MEETING_UNTIL=17
 NAIS=1
 BROWSER="Google Chrome"
@@ -54,7 +55,7 @@ Stegene kjøres i denne rekkefølgen:
 |---|---|---|
 | `SSH_KEY` | Legger nøkkelen i ssh-agenten med passordfrasen fra nøkkelringen | |
 | `APPS` | Starter apper som ikke kjører fra før, f.eks. `"Microsoft Teams"` | |
-| `MEETING_URL` | Åpner et fast møte, men ikke fra og med kl. `MEETING_UNTIL` (standard 17) | |
+| `MEETING_URL` | Åpner et fast møte, men bare fra kl. `MEETING_FROM` (standard 0) og til kl. `MEETING_UNTIL` (standard 17) | |
 | `REPOS` | Puller repoer, bare fast-forward | `git` |
 | `NAIS=1` | Kobler til [naisdevice](https://doc.nais.io/operate/naisdevice/) og logger inn i gcloud og Nais hvis innloggingen har gått ut | naisdevice, `nais`, `gcloud`, `jq` |
 | `BROWSER` | Spør om nettleseren skal startes på nytt når naisdevice kobles til (standard er nei) | `NAIS=1` |

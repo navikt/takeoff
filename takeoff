@@ -36,7 +36,8 @@ write_config() {
 # Meeting to open in the morning, e.g. a daily standup. Teams, Zoom or any link.
 #MEETING_URL="https://teams.microsoft.com/l/meetup-join/..."
 #MEETING_URL="zoommtg://zoom.us/join?action=join&confno=123456789"
-# The meeting is not opened from this hour on.
+# The meeting is only opened from MEETING_FROM until MEETING_UNTIL (hours, 0-24).
+#MEETING_FROM=8
 #MEETING_UNTIL=17
 
 # Git repos to pull (fast-forward only, so local changes are never merged).
@@ -94,6 +95,7 @@ esac
 SSH_KEY=
 APPS=()
 MEETING_URL=
+MEETING_FROM=0
 MEETING_UNTIL=17
 REPOS=()
 COMMANDS=()
@@ -172,8 +174,12 @@ start_apps() {
         fi
     done
     if [[ -n $MEETING_URL ]]; then
-        if ! [[ $MEETING_UNTIL =~ ^[0-9]{1,2}$ ]]; then
+        if ! [[ $MEETING_FROM =~ ^([01]?[0-9]|2[0-4])$ ]]; then
+            fail "MEETING_FROM must be an hour (0-24), got: $MEETING_FROM"
+        elif ! [[ $MEETING_UNTIL =~ ^([01]?[0-9]|2[0-4])$ ]]; then
             fail "MEETING_UNTIL must be an hour (0-24), got: $MEETING_UNTIL"
+        elif ((10#$(date +%H) < 10#$MEETING_FROM)); then
+            echo "Before $MEETING_FROM:00, not opening the meeting"
         elif ((10#$(date +%H) >= 10#$MEETING_UNTIL)); then
             echo "Past $MEETING_UNTIL:00, not opening the meeting"
         else

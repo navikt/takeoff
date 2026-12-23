@@ -125,6 +125,18 @@ printf 'MEETING_URL=https://example.com/m\nMEETING_UNTIL=ni\n' >"$T/config"
 run
 check "avviser ugyldig MEETING_UNTIL" contains "MEETING_UNTIL must be an hour"
 
+echo "# Møtet åpnes ikke før MEETING_FROM"
+printf 'MEETING_URL=https://example.com/m\nMEETING_FROM=24\nMEETING_UNTIL=24\n' >"$T/config"
+run
+check "åpner ikke møtet" not_called "open https://example.com/m"
+check "melder at det er for tidlig" contains "Before 24:00"
+printf 'MEETING_URL=https://example.com/m\nMEETING_FROM=åtte\n' >"$T/config"
+run
+check "avviser ugyldig MEETING_FROM" contains "MEETING_FROM must be an hour"
+printf 'MEETING_URL=https://example.com/m\nMEETING_UNTIL=25\n' >"$T/config"
+run
+check "avviser time over 24" contains "MEETING_UNTIL must be an hour"
+
 echo "# macOS-oppdateringer er valgfrie"
 printf 'UPDATE=brew\nMACOS_UPDATE=1\n' >"$T/config"
 run
