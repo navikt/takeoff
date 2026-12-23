@@ -2,7 +2,7 @@
 
 Bidrag er velkomne, både fra Nav-ansatte og andre.
 
-- **Feil og ønsker:** Opprett et [issue](https://github.com/navikt/flight-takeoff/issues).
+- **Feil og ønsker:** Opprett et [issue](https://github.com/navikt/takeoff/issues).
 - **Endringer:** Send en pull request. Hold den liten og beskriv hva den løser.
 
 Når du endrer skriptet:

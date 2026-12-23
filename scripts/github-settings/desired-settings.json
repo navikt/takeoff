@@ -9,7 +9,7 @@
         "delete_branch_on_merge": true
     },
     "ruleset": {
-        "name": "flight-takeoff-main",
+        "name": "takeoff-main",
         "target": "branch",
         "enforcement": "active",
         "conditions": {

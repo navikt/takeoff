@@ -1,4 +1,4 @@
-# :airplane: takeoff
+# :airplane: Takeoff
 
 :pilot: `takeoff` er morgenrutinen på jobb-Mac-en i én kommando. Den tar deg fra bakken og opp i lufta, klar for en ny arbeidsdag.
 
@@ -9,8 +9,8 @@ Alle steg er valgfrie. Du skrur på det du vil ha i en konfigfil, og resten hopp
 Klon repoet dit du vil ha det, og lag en lenke til skriptet i en mappe som ligger i `PATH`:
 
 ```sh
-git clone https://github.com/navikt/flight-takeoff.git
-cd flight-takeoff
+gh repo clone navikt/takeoff
+cd takeoff
 mkdir -p ~/.local/bin
 ln -s "$PWD/takeoff" ~/.local/bin/takeoff
 ```
@@ -86,4 +86,4 @@ just pre-commit   # Kjør også testene for GitHub-innstillingsverktøyet
 
 ## Henvendelser
 
-Prosjektet vedlikeholdes av [@ejgal](https://github.com/ejgal). Spørsmål, feil og ønsker kan meldes som [issues](https://github.com/navikt/flight-takeoff/issues). Se [CONTRIBUTING.md](CONTRIBUTING.md) hvis du vil bidra.
+Prosjektet vedlikeholdes av [@ejgal](https://github.com/ejgal). Spørsmål, feil og ønsker kan meldes som [issues](https://github.com/navikt/takeoff/issues). Se [CONTRIBUTING.md](CONTRIBUTING.md) hvis du vil bidra.

@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { pathToFileURL } from 'node:url'
 
-const REPO = 'repos/navikt/flight-takeoff'
+const REPO = 'repos/navikt/takeoff'
 const desired = JSON.parse(readFileSync(new URL('./desired-settings.json', import.meta.url), 'utf8'))
 const usage = `Usage: node scripts/github-settings/index.mjs <show|check|apply>
 
 Requirements: Node.js 26 LTS (recommended), GitHub CLI (gh), and repository admin access.
 Sign in with gh auth login. No npm packages to install.
 
-This tool only manages navikt/flight-takeoff.
+This tool only manages navikt/takeoff.
   show   Show the current values of the managed settings.
   check  Compare against desired-settings.json without making changes.
   apply  Preview changes, ask for confirmation, and verify the result.
@@ -192,7 +192,7 @@ export async function run(args, { api = github, confirm = confirmChanges, print 
     }
     const operations = planChanges(current)
     if (operations.length === 0) {
-        print('navikt/flight-takeoff matches the desired settings.')
+        print('navikt/takeoff matches the desired settings.')
         return 0
     }
     for (const { description } of operations) print(description)

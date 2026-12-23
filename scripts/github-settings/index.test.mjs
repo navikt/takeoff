@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { run } from './index.mjs'
 
-const REPO = 'repos/navikt/flight-takeoff'
+const REPO = 'repos/navikt/takeoff'
 
 function mockGitHub({ admin = true, ruleset = null } = {}) {
     const repo = {
@@ -24,7 +24,7 @@ function mockGitHub({ admin = true, ruleset = null } = {}) {
             if (path === REPO) return repo
             if (path === `${REPO}/rulesets?includes_parents=false&per_page=100`) {
                 return [[{ id: 1, name: 'unrelated-rule', source_type: 'Repository' }], [
-                    { id: 2, name: 'flight-takeoff-main', source_type: 'Organization' },
+                    { id: 2, name: 'takeoff-main', source_type: 'Organization' },
                     ...(ruleset ? [{ id: 3, name: ruleset.name, source_type: 'Repository' }] : []),
                 ]]
             }
@@ -76,7 +76,7 @@ test('apply creates the main ruleset and verifies the changes without touching o
 })
 
 test('apply updates only the matching repository ruleset when it already exists', async () => {
-    const github = mockGitHub({ ruleset: { name: 'flight-takeoff-main', enforcement: 'disabled' } })
+    const github = mockGitHub({ ruleset: { name: 'takeoff-main', enforcement: 'disabled' } })
     assert.equal(await run(['apply'], { ...github, confirm: async () => true }), 0)
     assert.deepEqual(github.changes.filter(({ path }) => path.includes('/rulesets')).map(({ method, path }) => [method, path]), [
         ['PUT', `${REPO}/rulesets/3`],
@@ -97,7 +97,7 @@ test('apply previews only changed ruleset fields before asking for confirmation'
         confirm: async () => {
             assert.equal(
                 output.find((line) => line.startsWith('Update ruleset')),
-                'Update ruleset flight-takeoff-main:\n  enforcement: disabled -> active',
+                'Update ruleset takeoff-main:\n  enforcement: disabled -> active',
             )
             return false
         },
