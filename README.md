@@ -73,15 +73,16 @@ Stegene kjøres i denne rekkefølgen:
 
 ## Utvikling
 
-Skriptet er skrevet for bash 3.2, som følger med macOS. Testene og sjekkene kjøres slik:
+Skriptet bruker Bash 3.2, som følger med macOS. Installer utviklerverktøyene med `brew install just shellcheck shfmt`. Kjør deretter fra rota av repoet:
 
 ```sh
-test/test.sh
-shellcheck takeoff test/test.sh
-shfmt -d -i 4 -ci takeoff test/test.sh
+just              # Vis tilgjengelige kommandoer
+just check        # Test takeoff og sjekk Bash-koden og formateringen
+just format       # Formater Bash-filene
+just pre-commit   # Kjør også testene for GitHub-innstillingsverktøyet
 ```
 
-Testene kjører skriptet mot falske versjoner av `open`, `nais`, `gcloud` og de andre verktøyene, så ingenting ekte startes eller logges inn. GitHub Actions kjører de samme sjekkene på hver pull request.
+`just pre-commit` krever også [mise](https://mise.jdx.dev/). Testene simulerer apper, innlogging og GitHub-kall, så de åpner ikke apper eller endrer GitHub-innstillinger. GitHub Actions kjører Bash-sjekkene på hver pull request.
 
 ## Henvendelser
 
