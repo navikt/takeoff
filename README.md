@@ -1,8 +1,8 @@
-# :airplane: Takeoff
+# :flight_departure: Takeoff
 
-:pilot: `takeoff` er morgenrutinen på jobb-Mac-en i én kommando. Den tar deg fra bakken og opp i lufta, klar for en ny arbeidsdag.
+`takeoff` er morgenrutinen på jobb-Mac-en i én kommando. Den tar deg fra bakken og opp i lufta, klar for en ny arbeidsdag.
 
-Alle steg er valgfrie. Du skrur på det du vil ha i en konfigfil, og resten hoppes over. Feiler et steg, fortsetter skriptet, og feilene listes til slutt. Gikk alt bra, melder skriptet «Takeoff complete» :airplane:
+Alle steg er valgfrie. Du skrur på det du vil ha i en konfigfil, og resten hoppes over. Feiler et steg, fortsetter skriptet, og feilene listes til slutt. Gikk alt bra, melder skriptet «Takeoff complete» :flight_departure:
 
 ## Installer
 
