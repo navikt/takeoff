@@ -36,13 +36,6 @@ function mockGitHub({ admin = true, ruleset = null } = {}) {
             if ([`${REPO}/rulesets`, `${REPO}/rulesets/3`].includes(path)) {
                 ruleset = structuredClone(body)
                 ruleset.rules.reverse()
-                const pullRequest = ruleset.rules.find(({ type }) => type === 'pull_request')
-                pullRequest.parameters = {
-                    required_reviewers: [],
-                    dismissal_restriction: { enabled: false, allowed_actors: [] },
-                    require_extra_approval_for_unattributed_changes: true,
-                    ...pullRequest.parameters,
-                }
                 return
             }
             if (path === `${REPO}/vulnerability-alerts`) {
@@ -79,11 +72,7 @@ test('apply creates the main ruleset and verifies the changes without touching o
     assert.deepEqual(github.changes[0].body, { has_projects: false, allow_merge_commit: false, allow_auto_merge: true })
     const ruleset = github.changes[1].body
     assert.deepEqual(ruleset.conditions.ref_name.include, ['refs/heads/main'])
-    assert.ok(ruleset.rules.some(({ type }) => type === 'pull_request'))
-    assert.deepEqual(
-        ruleset.rules.find(({ type }) => type === 'required_status_checks').parameters.required_status_checks.map(({ context }) => context),
-        ['lint', 'test', 'zizmor'],
-    )
+    assert.deepEqual(ruleset.rules.map(({ type }) => type), ['deletion', 'non_fast_forward', 'required_linear_history'])
 })
 
 test('apply updates only the matching repository ruleset when it already exists', async () => {
@@ -98,7 +87,7 @@ test('apply previews only changed ruleset fields before asking for confirmation'
     const setup = mockGitHub()
     await run(['apply'], { ...setup, confirm: async () => true })
     const ruleset = structuredClone(setup.changes[1].body)
-    ruleset.rules.find(({ type }) => type === 'pull_request').parameters.required_approving_review_count = 1
+    ruleset.enforcement = 'disabled'
     const github = mockGitHub({ ruleset })
     const output = []
 
@@ -108,7 +97,7 @@ test('apply previews only changed ruleset fields before asking for confirmation'
         confirm: async () => {
             assert.equal(
                 output.find((line) => line.startsWith('Update ruleset')),
-                'Update ruleset flight-takeoff-main:\n  rules.pull_request.required_approving_review_count: 1 -> 0',
+                'Update ruleset flight-takeoff-main:\n  enforcement: disabled -> active',
             )
             return false
         },
@@ -116,20 +105,19 @@ test('apply previews only changed ruleset fields before asking for confirmation'
     assert.deepEqual(github.changes, [])
 })
 
-test('apply preserves pull request settings not managed by the tool', async () => {
+test('apply removes rules that block direct pushes but keeps the remaining protections', async () => {
     const setup = mockGitHub()
     await run(['apply'], { ...setup, confirm: async () => true })
     const ruleset = structuredClone(setup.changes[1].body)
-    const review = ruleset.rules.find(({ type }) => type === 'pull_request')
-    review.parameters.required_approving_review_count = 1
-    review.parameters.require_extra_approval_for_unattributed_changes = false
+    ruleset.rules.push(
+        { type: 'pull_request', parameters: { required_approving_review_count: 0 } },
+        { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'test' }] } },
+    )
     const github = mockGitHub({ ruleset })
 
     assert.equal(await run(['apply'], { ...github, confirm: async () => true }), 0)
-    const updatedReview = github.changes.find(({ path }) => path.endsWith('/rulesets/3')).body.rules
-        .find(({ type }) => type === 'pull_request')
-    assert.equal(updatedReview.parameters.required_approving_review_count, 0)
-    assert.equal(updatedReview.parameters.require_extra_approval_for_unattributed_changes, false)
+    const updatedRules = github.changes.find(({ path }) => path.endsWith('/rulesets/3')).body.rules
+    assert.deepEqual(updatedRules.map(({ type }) => type), ['deletion', 'non_fast_forward', 'required_linear_history'])
 })
 
 test('apply stops when admin access is missing', async () => {
