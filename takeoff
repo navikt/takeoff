@@ -117,8 +117,7 @@ case $command in
         sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0"
         exit
         ;;
-    # --init er den gamle formen, og virker fortsatt.
-    init | --init)
+    init)
         [[ $# -eq 0 ]] || usage_error "init takes no arguments"
         write_config
         exit

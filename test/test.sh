@@ -236,7 +236,7 @@ echo "# init, help og ukjent kommando"
 run init
 check "init overskriver ikke" test "$status" -eq 1
 run --init
-check "--init virker fortsatt" contains "Config file already exists"
+check "--init er fjernet" test "$status" -eq 2
 run help
 check "help viser bruk" contains "takeoff init"
 run --help
