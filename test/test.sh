@@ -94,12 +94,34 @@ check "starter colima" called "colima start"
 check "oppdaterer med brew" called "brew upgrade"
 check "oppdaterer ikke macOS uten MACOS_UPDATE" not_called "softwareupdate"
 
+echo "# Bare valgte steg"
+git -C "$T/repo" reset -q --hard HEAD~1
+run run update meeting
+check "avslutter med 0" test "$status" -eq 0
+check "kjører valgte steg" called "brew upgrade"
+check "åpner møtet uten å starte apper" not_called "open -a"
+check "puller ikke repoer" test "$(git -C "$T/repo" rev-list --count HEAD)" -eq 1
+check "kobler ikke til naisdevice" not_called "nais device"
+check "kjører stegene i fast rekkefølge" test "$(head -n 1 "$calls")" = "open https://example.com/møte"
+run run tull
+check "ukjent steg gir 2" test "$status" -eq 2
+check "ukjent steg kjører ingenting" nothing_called
+run nais
+check "stegnavn uten run gir 2" test "$status" -eq 2
+check "stegnavn uten run viser riktig kommando" contains "takeoff run nais"
+check "stegnavn uten run kjører ingenting" nothing_called
+
 echo "# Møtet åpnes ikke etter MEETING_UNTIL"
 echo "MEETING_UNTIL=0 REPOS=() COMMANDS=() NAIS=0 COLIMA=0 UPDATE=" >>"$T/config"
 run
 check "avslutter med 0" test "$status" -eq 0
 check "åpner ikke møtet" not_called "open https://example.com/møte"
 check "melder takeoff complete" contains "Takeoff complete"
+run run colima apps
+check "valgt steg som er av, gir 1" test "$status" -eq 1
+check "sier fra om valgt steg som er av" contains "colima is not enabled in config"
+check "kjører valgte steg som er på" called "open -a Slack"
+check "kjører ikke valgt steg som er av" not_called "colima"
 
 echo "# Privileges fjernes også når oppdateringen feiler"
 printf 'UPDATE=brew\nPRIVILEGES=1\n' >"$T/config"
@@ -175,24 +197,28 @@ echo "# Alt er valgfritt"
 rm "$T/config"
 run
 check "uten konfigfil avslutter med 1" test "$status" -eq 1
-check "uten konfigfil henvises til --init" contains "takeoff --init"
+check "uten konfigfil henvises til init" contains "takeoff init"
 check "uten konfigfil kjøres ingenting" nothing_called
-run --init
-check "--init lager gyldig konfig" bash -n "$T/config"
-check "--init skriver stien alene på en linje" grep -qxF "  $T/config" "$T/out"
-check "--init lager ikke tom konfig" grep -q "^#NAIS=1$" "$T/config"
+run init
+check "init lager gyldig konfig" bash -n "$T/config"
+check "init skriver stien alene på en linje" grep -qxF "  $T/config" "$T/out"
+check "init lager ikke tom konfig" grep -q "^#NAIS=1$" "$T/config"
 run
 check "fersk konfig avslutter med 0" test "$status" -eq 0
 check "fersk konfig sier at ingen steg er på" contains "No steps enabled"
 check "fersk konfig kjører ingenting" nothing_called
 
-echo "# --init, --help og ukjent argument"
+echo "# init, help og ukjent kommando"
+run init
+check "init overskriver ikke" test "$status" -eq 1
 run --init
-check "--init overskriver ikke" test "$status" -eq 1
+check "--init virker fortsatt" contains "Config file already exists"
+run help
+check "help viser bruk" contains "takeoff init"
 run --help
-check "--help viser bruk" contains "takeoff --init"
-run --tull
-check "ukjent argument gir 2" test "$status" -eq 2
+check "--help viser bruk" contains "takeoff init"
+run tull
+check "ukjent kommando gir 2" test "$status" -eq 2
 
 if ((failures > 0)); then
     echo "$failures test(er) feilet"

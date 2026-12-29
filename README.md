@@ -24,12 +24,12 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >>~/.zprofile
 Lag så konfigfila:
 
 ```sh
-takeoff --init
+takeoff init
 ```
 
 Lenken peker på klonen din, så du oppdaterer skriptet med `git pull` i mappa du klonet til.
 
-`--init` lager `~/.config/takeoff/config` med forklaring på alle valg. Alt er kommentert ut, så skriptet gjør ingenting før du kommenterer inn det du vil ha med, for eksempel:
+`takeoff init` lager `~/.config/takeoff/config` med forklaring på alle valg. Alt er kommentert ut, så skriptet gjør ingenting før du kommenterer inn det du vil ha med, for eksempel:
 
 ```bash
 SSH_KEY=~/.ssh/id_ed25519
@@ -51,20 +51,35 @@ Vil du ha konfigfila et annet sted, setter du `TAKEOFF_CONFIG`. Konfigfila er di
 
 Stegene kjøres i denne rekkefølgen:
 
-| Valg | Hva det gjør | Krever |
-|---|---|---|
-| `SSH_KEY` | Legger nøkkelen i ssh-agenten med passordfrasen fra nøkkelringen | |
-| `APPS` | Starter apper som ikke kjører fra før, f.eks. `"Microsoft Teams"` | |
-| `MEETING_URL` | Åpner et fast møte, men bare fra kl. `MEETING_FROM` (standard 0) og til kl. `MEETING_UNTIL` (standard 17) | |
-| `REPOS` | Puller repoer, bare fast-forward | `git` |
-| `NAIS=1` | Kobler til [naisdevice](https://doc.nais.io/operate/naisdevice/) og logger inn i gcloud og Nais hvis innloggingen har gått ut | naisdevice, `nais`, `gcloud`, `jq` |
-| `NAIS_CONNECT_TIMEOUT` | Hvor mange sekunder `takeoff` venter på `nais device connect`. Standard er 30 sekunder. | `NAIS=1` |
-| `BROWSER` | Spør om nettleseren skal startes på nytt når naisdevice kobles til (standard er nei) | `NAIS=1` |
-| `COMMANDS` | Kjører egne kommandoer i hjemmemappa | |
-| `COLIMA=1` | Starter colima | `colima` |
-| `UPDATE` | Oppdaterer verktøy med `brew` eller `topgrade`. topgrade svarer ja på alt, men hopper over macOS-oppdateringer | `brew` eller `topgrade` |
-| `MACOS_UPDATE=1` | Installerer også macOS-oppdateringer med `softwareupdate`. Noen krever omstart etterpå | `UPDATE` |
-| `PRIVILEGES=1` | Gir midlertidige admin-rettigheter mens oppdateringen kjører, hvis du ikke allerede er admin | `UPDATE`, `PrivilegesCLI` i `PATH` |
+| Valg | Steg | Hva det gjør | Krever |
+|---|---|---|---|
+| `SSH_KEY` | `ssh` | Legger nøkkelen i ssh-agenten med passordfrasen fra nøkkelringen | |
+| `APPS` | `apps` | Starter apper som ikke kjører fra før, f.eks. `"Microsoft Teams"` | |
+| `MEETING_URL` | `meeting` | Åpner et fast møte, men bare fra kl. `MEETING_FROM` (standard 0) og til kl. `MEETING_UNTIL` (standard 17) | |
+| `REPOS` | `repos` | Puller repoer, bare fast-forward | `git` |
+| `NAIS=1` | `nais` | Kobler til [naisdevice](https://doc.nais.io/operate/naisdevice/) og logger inn i gcloud og Nais hvis innloggingen har gått ut | naisdevice, `nais`, `gcloud`, `jq` |
+| `NAIS_CONNECT_TIMEOUT` | `nais` | Hvor mange sekunder `takeoff` venter på `nais device connect`. Standard er 30 sekunder. | `NAIS=1` |
+| `BROWSER` | `nais` | Spør om nettleseren skal startes på nytt når naisdevice kobles til (standard er nei) | `NAIS=1` |
+| `COMMANDS` | `commands` | Kjører egne kommandoer i hjemmemappa | |
+| `COLIMA=1` | `colima` | Starter colima | `colima` |
+| `UPDATE` | `update` | Oppdaterer verktøy med `brew` eller `topgrade`. topgrade svarer ja på alt, men hopper over macOS-oppdateringer | `brew` eller `topgrade` |
+| `MACOS_UPDATE=1` | `update` | Installerer også macOS-oppdateringer med `softwareupdate`. Noen krever omstart etterpå | `UPDATE` |
+| `PRIVILEGES=1` | `update` | Gir midlertidige admin-rettigheter mens oppdateringen kjører, hvis du ikke allerede er admin | `UPDATE`, `PrivilegesCLI` i `PATH` |
+
+## Kommandoer
+
+```sh
+takeoff                  # Kjør rutinen
+takeoff run nais repos   # Kjør bare disse stegene
+takeoff init             # Lag konfigfila
+takeoff help             # Vis hjelp
+```
+
+### Kjør bare noen steg
+
+Skriv navnet på stegene etter `takeoff run`. De kjøres i samme rekkefølge som ellers, uansett hvilken rekkefølge du skriver dem i. `takeoff run` uten stegnavn gjør det samme som `takeoff`.
+
+Stegnavnene står i kolonnen «Steg» over. Steget må fortsatt være skrudd på i konfigfila. Ber du om et steg som er av, sier skriptet fra og avslutter med feil.
 
 ## Detaljer
 
