@@ -99,6 +99,8 @@ source <(takeoff completion zsh)
 
 Bruker du bash, legger du `source <(takeoff completion bash)` i `~/.bashrc` i stedet. Åpne en ny terminal etterpå.
 
+Har lenken et annet navn, for eksempel `,takeoff`, bruker du det navnet i linja. Da virker fullføringen for begge navnene.
+
 ## Detaljer
 
 - Når naisdevice kobles til, kan nettleseren ha tilkoblinger fra før tunnelen kom opp, og da svarer ikke interne sider. Derfor spør skriptet om nettleseren skal startes på nytt. Fanene kommer bare tilbake hvis nettleseren er satt opp til å gjenåpne forrige økt.

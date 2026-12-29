@@ -266,6 +266,11 @@ check "zsh: gyldig syntaks" zsh -n "$T/completion"
 check "zsh: fullfører kommandoer" test "$(complete_zsh takeoff '')" = "run list init help completion"
 check "zsh: foreslår ikke steg som er valgt" test "$(complete_zsh takeoff run nais update '')" = "ssh apps meeting repos commands colima"
 check "zsh: fullfører valg til list" test "$(complete_zsh takeoff list '')" = "-v --verbose"
+ln -s "$takeoff" "$T/,takeoff"
+"$T/,takeoff" completion zsh >"$T/out"
+check "zsh: registrerer også navnet på lenken" contains "compdef _takeoff takeoff ,takeoff"
+"$T/,takeoff" completion bash >"$T/out"
+check "bash: registrerer også navnet på lenken" contains "complete -F _takeoff takeoff ,takeoff"
 run completion fish
 check "ukjent skall gir 2" test "$status" -eq 2
 

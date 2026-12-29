@@ -21,6 +21,8 @@ IFS=$'\n\t'
 
 config="${TAKEOFF_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/takeoff/config}"
 all_steps=(ssh apps meeting repos nais commands colima update)
+# Navnet takeoff ble kjørt som, f.eks. ,takeoff hvis lenken heter det.
+prog=$(basename "$0")
 
 # Farger bare i terminalen, og ikke når NO_COLOR er satt (https://no-color.org).
 if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
@@ -116,8 +118,12 @@ step_description() {
     esac
 }
 
+# Skallet kobler fullføring til kommandonavnet, så registrer også navnet på lenken.
 print_completion() {
-    local name
+    local name names=takeoff
+    if [[ $prog != takeoff && $prog =~ ^[A-Za-z0-9,._+-]+$ ]]; then
+        names="takeoff $prog"
+    fi
     case $1 in
         zsh)
             cat <<'EOF'
@@ -163,8 +169,8 @@ if ! (($+functions[compdef])); then
     autoload -Uz compinit
     compinit
 fi
-compdef _takeoff takeoff
 EOF
+            echo "compdef _takeoff $names"
             ;;
         bash)
             cat <<'EOF'
@@ -191,14 +197,14 @@ EOF
             ;;
     esac
 }
-complete -F _takeoff takeoff
 EOF
+            echo "complete -F _takeoff $names"
             ;;
     esac
 }
 
 usage_error() {
-    echo "$1 (see: takeoff help)" >&2
+    echo "$1 (see: $prog help)" >&2
     exit 2
 }
 
@@ -239,7 +245,7 @@ case $command in
         ;;
     *)
         if is_step "$command"; then
-            echo "Unknown command: $command. To run only this step: takeoff run $command" >&2
+            echo "Unknown command: $command. To run only this step: $prog run $command" >&2
             exit 2
         fi
         usage_error "Unknown command: $command"
@@ -272,7 +278,7 @@ OFFICE_UPDATE=0
 PRIVILEGES=0
 
 if [[ ! -f $config ]]; then
-    printf 'No config file found at:\n  %s\nCreate one with: %s init\n' "$config" "$(basename "$0")" >&2
+    printf 'No config file found at:\n  %s\nCreate one with: %s init\n' "$config" "$prog" >&2
     exit 1
 fi
 # shellcheck source=/dev/null
