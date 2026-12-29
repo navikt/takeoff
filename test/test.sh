@@ -28,6 +28,7 @@ stub colima 'exit 1'
 stub brew
 stub topgrade
 stub softwareupdate
+stub msupdate
 stub PrivilegesCLI
 stub id 'echo staff'
 stub nais '
@@ -93,6 +94,7 @@ check "rapporterer kommando som feiler" contains "failed: false"
 check "starter colima" called "colima start"
 check "oppdaterer med brew" called "brew upgrade"
 check "oppdaterer ikke macOS uten MACOS_UPDATE" not_called "softwareupdate"
+check "oppdaterer ikke Office uten OFFICE_UPDATE" not_called "msupdate"
 
 echo "# Bare valgte steg"
 git -C "$T/repo" reset -q --hard HEAD~1
@@ -181,10 +183,16 @@ run
 check "brew oppdaterer macOS med MACOS_UPDATE=1" called "softwareupdate --install --all"
 printf 'UPDATE=topgrade\n' >"$T/config"
 run
-check "topgrade hopper over macOS som standard" called "topgrade --disable system --sudoloop --yes --no-ask-retry"
+check "topgrade hopper over macOS og Office som standard" called "topgrade --disable system --disable microsoft_office --sudoloop --yes --no-ask-retry"
 printf 'UPDATE=topgrade\nMACOS_UPDATE=1\n' >"$T/config"
 run
-check "topgrade oppdaterer macOS med MACOS_UPDATE=1" called "topgrade --sudoloop --yes --no-ask-retry"
+check "topgrade oppdaterer macOS med MACOS_UPDATE=1" called "topgrade --disable microsoft_office --sudoloop --yes --no-ask-retry"
+printf 'UPDATE=topgrade\nOFFICE_UPDATE=1\n' >"$T/config"
+run
+check "topgrade oppdaterer Office med OFFICE_UPDATE=1" called "topgrade --disable system --sudoloop --yes --no-ask-retry"
+printf 'UPDATE=brew\nOFFICE_UPDATE=1\n' >"$T/config"
+run
+check "brew oppdaterer Office med OFFICE_UPDATE=1" called "msupdate --install"
 
 echo "# Naisdevice får tidsavbrudd, men resten av rutinen fortsetter"
 printf 'NAIS=1\nNAIS_CONNECT_TIMEOUT=1\nCOLIMA=1\n' >"$T/config"

@@ -75,10 +75,13 @@ write_config() {
 # --- Updates ---
 
 # Update tools at the end with brew or topgrade.
-# topgrade runs without asking, but skips macOS updates unless MACOS_UPDATE=1.
+# topgrade runs without asking, but skips macOS and Office updates unless enabled below.
 #UPDATE=brew
 # Also install macOS updates (softwareupdate). Requires UPDATE. May need a restart afterwards.
 #MACOS_UPDATE=1
+# Also update Microsoft Office (Microsoft AutoUpdate). Requires UPDATE. Off by default
+# because it is slow.
+#OFFICE_UPDATE=1
 # Grant temporary admin rights with Privileges while updating (skipped if already admin).
 #PRIVILEGES=1
 
@@ -166,6 +169,7 @@ BROWSER=
 COLIMA=0
 UPDATE=
 MACOS_UPDATE=0
+OFFICE_UPDATE=0
 PRIVILEGES=0
 
 if [[ ! -f $config ]]; then
@@ -230,6 +234,7 @@ step_details() {
         update)
             echo "tool: $UPDATE"
             echo "macOS updates: $(yes_no "$MACOS_UPDATE")"
+            echo "Office updates: $(yes_no "$OFFICE_UPDATE")"
             echo "admin rights with Privileges: $(yes_no "$PRIVILEGES")"
             ;;
     esac
@@ -473,7 +478,21 @@ start_colima() {
     fi
 }
 
+# Microsoft AutoUpdate legger ikke msupdate i PATH.
+msupdate_path() {
+    local p
+    for p in "$(command -v msupdate || true)" \
+        "/Library/Application Support/Microsoft/MAU2.0/Microsoft AutoUpdate.app/Contents/MacOS/msupdate"; do
+        if [[ -n $p && -x $p ]]; then
+            echo "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
 update_tools() {
+    local args=() msupdate
     step "Updating with $UPDATE"
     case $UPDATE in
         brew | topgrade) ;;
@@ -500,13 +519,20 @@ update_tools() {
         fi
         if [[ $UPDATE == topgrade ]]; then
             # macOS-oppdateringer er av med mindre MACOS_UPDATE=1, siden de ofte styres av MDM.
-            if [[ $MACOS_UPDATE == 1 ]]; then
-                topgrade --sudoloop --yes --no-ask-retry
-            else
-                topgrade --disable system --sudoloop --yes --no-ask-retry
-            fi
+            [[ $MACOS_UPDATE == 1 ]] || args+=(--disable system)
+            # Office-oppdateringer er trege, så de er av med mindre OFFICE_UPDATE=1.
+            [[ $OFFICE_UPDATE == 1 ]] || args+=(--disable microsoft_office)
+            topgrade ${args[@]+"${args[@]}"} --sudoloop --yes --no-ask-retry
         else
             brew update && brew upgrade || exit
+            # brew upgrade hopper over Office, siden appene oppdaterer seg selv.
+            if [[ $OFFICE_UPDATE == 1 ]]; then
+                if ! msupdate=$(msupdate_path); then
+                    echo "Microsoft AutoUpdate (msupdate) not found" >&2
+                    exit 1
+                fi
+                "$msupdate" --install || exit
+            fi
             if [[ $MACOS_UPDATE == 1 ]]; then
                 softwareupdate --install --all
             fi

@@ -62,8 +62,9 @@ Stegene kjøres i denne rekkefølgen:
 | `BROWSER` | `nais` | Spør om nettleseren skal startes på nytt når naisdevice kobles til (standard er nei) | `NAIS=1` |
 | `COMMANDS` | `commands` | Kjører egne kommandoer i hjemmemappa | |
 | `COLIMA=1` | `colima` | Starter colima | `colima` |
-| `UPDATE` | `update` | Oppdaterer verktøy med `brew` eller `topgrade`. topgrade svarer ja på alt, men hopper over macOS-oppdateringer | `brew` eller `topgrade` |
+| `UPDATE` | `update` | Oppdaterer verktøy med `brew` eller `topgrade`. topgrade svarer ja på alt, men hopper over macOS- og Office-oppdateringer | `brew` eller `topgrade` |
 | `MACOS_UPDATE=1` | `update` | Installerer også macOS-oppdateringer med `softwareupdate`. Noen krever omstart etterpå | `UPDATE` |
+| `OFFICE_UPDATE=1` | `update` | Oppdaterer også Microsoft Office med Microsoft AutoUpdate. Er av som standard fordi det tar lang tid | `UPDATE` |
 | `PRIVILEGES=1` | `update` | Gir midlertidige admin-rettigheter mens oppdateringen kjører, hvis du ikke allerede er admin | `UPDATE`, `PrivilegesCLI` i `PATH` |
 
 ## Kommandoer
