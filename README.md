@@ -97,7 +97,7 @@ Med tab-fullføring kan du trykke Tab for å fullføre kommandoer og stegnavn. I
 source <(takeoff completion zsh)
 ```
 
-Bruker du bash, legger du `source <(takeoff completion bash)` i `~/.bashrc` i stedet. Åpne en ny terminal etterpå.
+Bruker du bash, legger du `eval "$(takeoff completion bash)"` i `~/.bashrc` i stedet. `source <(…)` virker ikke i bash 3.2, som følger med macOS. Åpne en ny terminal etterpå.
 
 Har lenken et annet navn, for eksempel `,takeoff`, bruker du det navnet i linja. Da virker fullføringen for begge navnene.
 
