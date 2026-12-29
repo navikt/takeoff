@@ -71,6 +71,8 @@ Stegene kjøres i denne rekkefølgen:
 ```sh
 takeoff                  # Kjør rutinen
 takeoff run nais repos   # Kjør bare disse stegene
+takeoff list             # Vis stegene og om de er på
+takeoff list -v          # Vis også hvordan stegene er satt opp
 takeoff init             # Lag konfigfila
 takeoff help             # Vis hjelp
 ```
@@ -80,6 +82,10 @@ takeoff help             # Vis hjelp
 Skriv navnet på stegene etter `takeoff run`. De kjøres i samme rekkefølge som ellers, uansett hvilken rekkefølge du skriver dem i. `takeoff run` uten stegnavn gjør det samme som `takeoff`.
 
 Stegnavnene står i kolonnen «Steg» over. Steget må fortsatt være skrudd på i konfigfila. Ber du om et steg som er av, sier skriptet fra og avslutter med feil.
+
+### Vis stegene
+
+`takeoff list` viser alle stegene, hva de gjør og om de er på eller av i konfigfila, uten å kjøre noe. Med `takeoff list -v` ser du også hvordan hvert steg er satt opp, for eksempel hvilke apper som startes og hvilke repoer som pulles.
 
 ## Detaljer
 

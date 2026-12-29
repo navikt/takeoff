@@ -5,6 +5,7 @@
 #
 #   takeoff                 run the routine
 #   takeoff run [STEP...]   run the routine, or only the given steps in the usual order
+#   takeoff list [-v]       show which steps are on; -v also shows how they are set up
 #   takeoff init            create a config file with explanations to customise
 #   takeoff help            show this text
 #
@@ -98,6 +99,8 @@ usage_error() {
 
 command=${1:-run}
 [[ $# -eq 0 ]] || shift
+list=0
+verbose=0
 selected=()
 case $command in
     help | -h | --help)
@@ -114,6 +117,15 @@ case $command in
         for arg in "$@"; do
             is_step "$arg" || usage_error "Unknown step: $arg"
             selected+=("$arg")
+        done
+        ;;
+    list)
+        list=1
+        for arg in "$@"; do
+            case $arg in
+                -v | --verbose) verbose=1 ;;
+                *) usage_error "Unknown argument to list: $arg" ;;
+            esac
         done
         ;;
     *)
@@ -176,6 +188,57 @@ any_enabled() {
     done
     return 1
 }
+
+step_description() {
+    case $1 in
+        ssh) echo "Add the SSH key to ssh-agent" ;;
+        apps) echo "Start apps that are not already running" ;;
+        meeting) echo "Open the daily meeting within the set hours" ;;
+        repos) echo "Pull git repos, fast-forward only" ;;
+        nais) echo "Connect naisdevice and log in to gcloud and Nais" ;;
+        commands) echo "Run your own commands in your home directory" ;;
+        colima) echo "Start colima (Docker runtime)" ;;
+        update) echo "Update tools with brew or topgrade" ;;
+    esac
+}
+
+yes_no() {
+    if [[ $1 == 1 ]]; then echo yes; else echo no; fi
+}
+
+step_details() {
+    case $1 in
+        ssh) echo "key: $SSH_KEY" ;;
+        apps) printf 'app: %s\n' "${APPS[@]}" ;;
+        meeting)
+            echo "url: $MEETING_URL"
+            echo "opens between: $MEETING_FROM:00-$MEETING_UNTIL:00"
+            ;;
+        repos) printf 'repo: %s\n' "${REPOS[@]}" ;;
+        nais)
+            echo "connect timeout: $NAIS_CONNECT_TIMEOUT s"
+            echo "restart browser: ${BROWSER:-no}"
+            ;;
+        commands) printf '$ %s\n' "${COMMANDS[@]}" ;;
+        update)
+            echo "tool: $UPDATE"
+            echo "macOS updates: $(yes_no "$MACOS_UPDATE")"
+            echo "admin rights with Privileges: $(yes_no "$PRIVILEGES")"
+            ;;
+    esac
+}
+
+if [[ $list == 1 ]]; then
+    for name in "${all_steps[@]}"; do
+        if step_enabled "$name"; then
+            printf '%-10s %-4s # %s\n' "$name" on "$(step_description "$name")"
+            [[ $verbose == 0 ]] || step_details "$name" | sed 's/^/    /'
+        else
+            printf '%-10s %-4s # %s\n' "$name" off "$(step_description "$name")"
+        fi
+    done
+    exit 0
+fi
 
 if [[ ${#selected[@]} -eq 0 ]] && ! any_enabled; then
     printf 'No steps enabled. Uncomment the steps you want in:\n  %s\n' "$config"

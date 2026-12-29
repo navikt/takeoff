@@ -111,6 +111,20 @@ check "stegnavn uten run gir 2" test "$status" -eq 2
 check "stegnavn uten run viser riktig kommando" contains "takeoff run nais"
 check "stegnavn uten run kjører ingenting" nothing_called
 
+echo "# list"
+run list
+check "list avslutter med 0" test "$status" -eq 0
+check "list viser steg som er på" grep -qE "^nais +on +# " "$T/out"
+check "list viser steg som er av" grep -qE "^ssh +off +# " "$T/out"
+check "list beskriver stegene" contains "# Pull git repos, fast-forward only"
+check "list kjører ingenting" nothing_called
+run list nais
+check "list med steg gir 2" test "$status" -eq 2
+run list -v
+check "list -v viser innstillinger" grep -qxF "    app: Microsoft Outlook" "$T/out"
+check "list -v viser møtetidene" grep -qxF "    opens between: 0:00-24:00" "$T/out"
+check "list -v kjører ingenting" nothing_called
+
 echo "# Møtet åpnes ikke etter MEETING_UNTIL"
 echo "MEETING_UNTIL=0 REPOS=() COMMANDS=() NAIS=0 COLIMA=0 UPDATE=" >>"$T/config"
 run
