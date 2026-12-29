@@ -223,10 +223,16 @@ run
 check "uten konfigfil avslutter med 1" test "$status" -eq 1
 check "uten konfigfil henvises til init" contains "takeoff init"
 check "uten konfigfil kjøres ingenting" nothing_called
+run config
+check "config uten konfigfil avslutter med 1" test "$status" -eq 1
+check "config uten konfigfil henvises til init" contains "takeoff init"
+run config path
+check "config path virker uten konfigfil" grep -qxF "$T/config" "$T/out"
 run init
 check "init lager gyldig konfig" bash -n "$T/config"
 check "init skriver stien alene på en linje" grep -qxF "  $T/config" "$T/out"
 check "init lager ikke tom konfig" grep -q "^#NAIS=1$" "$T/config"
+check "init viser hvordan konfigen åpnes" contains "takeoff config"
 run
 check "fersk konfig avslutter med 0" test "$status" -eq 0
 check "fersk konfig sier at ingen steg er på" contains "No steps enabled"
@@ -244,6 +250,17 @@ check "--help viser bruk" contains "takeoff init"
 run tull
 check "ukjent kommando gir 2" test "$status" -eq 2
 
+echo "# config"
+stub editor
+VISUAL='' EDITOR="editor --wait" run config
+check "config åpner i EDITOR med argumentene" called "editor --wait $T/config"
+VISUAL=editor EDITOR=vim run config
+check "config foretrekker VISUAL" called "editor $T/config"
+VISUAL='' EDITOR='' run config
+check "config uten editor åpner med open -t" called "open -t $T/config"
+run config tull
+check "config med ukjent argument gir 2" test "$status" -eq 2
+
 echo "# Tab-fullføring"
 # Kjører fullføringsfunksjonen med ord og markørposisjon, og skriver forslagene.
 complete_bash() {
@@ -258,12 +275,13 @@ source "$1"; shift; words=("$@"); CURRENT=$#; _takeoff' _ "$T/completion" "$@"
 run completion bash
 cp "$T/out" "$T/completion"
 check "bash: fullfører kommandoer" test "$(complete_bash takeoff l)" = "list"
+check "bash: fullfører path til config" test "$(complete_bash takeoff config p)" = "path"
 check "bash: fullfører stegnavn" test "$(complete_bash takeoff run c)" = "commands colima"
 check "bash: fullfører valg til list" test "$(complete_bash takeoff list -)" = "-v --verbose"
 run completion zsh
 cp "$T/out" "$T/completion"
 check "zsh: gyldig syntaks" zsh -n "$T/completion"
-check "zsh: fullfører kommandoer" test "$(complete_zsh takeoff '')" = "run list init help completion"
+check "zsh: fullfører kommandoer" test "$(complete_zsh takeoff '')" = "run list init config help completion"
 check "zsh: foreslår ikke steg som er valgt" test "$(complete_zsh takeoff run nais update '')" = "ssh apps meeting repos commands colima"
 check "zsh: fullfører valg til list" test "$(complete_zsh takeoff list '')" = "-v --verbose"
 ln -s "$takeoff" "$T/,takeoff"

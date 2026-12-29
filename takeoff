@@ -7,6 +7,7 @@
 #   takeoff run [STEP...]   run the routine, or only the given steps in the usual order
 #   takeoff list [-v]       show which steps are on; -v also shows how they are set up
 #   takeoff init            create a config file with explanations to customise
+#   takeoff config [path]   open the config file in $VISUAL or $EDITOR, or print its path
 #   takeoff help            show this text
 #   takeoff completion zsh  print tab completion for zsh (or bash), see the README
 #
@@ -100,7 +101,7 @@ write_config() {
 # after the Nais step and before colima and updates.
 #COMMANDS=("cd ~/git/metarepo && just pull") # just: https://just.systems
 EOF
-    printf 'Created config file:\n  %s\nOpen it and uncomment the steps you want.\n' "$config"
+    printf 'Created config file:\n  %s\nUncomment the steps you want with: %s config\n' "$config" "$prog"
 }
 
 is_step() {
@@ -140,6 +141,7 @@ _takeoff() {
         'run:run the routine, or only the given steps'
         'list:show which steps are on'
         'init:create a config file'
+        'config:open the config file, or print its path'
         'help:show help'
         'completion:print tab completion for zsh or bash'
     )
@@ -166,6 +168,9 @@ EOF
             opts=('-v:also show how each step is set up' '--verbose:also show how each step is set up')
             _describe -t options option opts
             ;;
+        config)
+            ((CURRENT == 3)) && _values argument path
+            ;;
         completion)
             ((CURRENT == 3)) && _values shell zsh bash
             ;;
@@ -183,7 +188,7 @@ EOF
 _takeoff() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     if ((COMP_CWORD == 1)); then
-        COMPREPLY=($(compgen -W 'run list init help completion' -- "$cur"))
+        COMPREPLY=($(compgen -W 'run list init config help completion' -- "$cur"))
         return
     fi
     case ${COMP_WORDS[1]} in
@@ -196,6 +201,11 @@ EOF
             cat <<'EOF'
             ;;
         list) COMPREPLY=($(compgen -W '-v --verbose' -- "$cur")) ;;
+        config)
+            if ((COMP_CWORD == 2)); then
+                COMPREPLY=($(compgen -W 'path' -- "$cur"))
+            fi
+            ;;
         completion)
             if ((COMP_CWORD == 2)); then
                 COMPREPLY=($(compgen -W 'zsh bash' -- "$cur"))
@@ -228,6 +238,23 @@ case $command in
         [[ $# -eq 0 ]] || usage_error "init takes no arguments"
         write_config
         exit
+        ;;
+    config)
+        if [[ $# -eq 1 && $1 == path ]]; then
+            echo "$config"
+            exit
+        fi
+        [[ $# -eq 0 ]] || usage_error "config takes no arguments, or: path"
+        if [[ ! -f $config ]]; then
+            printf 'No config file found at:\n  %s\nCreate one with: %s init\n' "$config" "$prog" >&2
+            exit 1
+        fi
+        editor=${VISUAL:-${EDITOR:-}}
+        if [[ -z $editor ]]; then
+            exec open -t "$config"
+        fi
+        # Som git: kjør editoren via sh, så verdier som "code --wait" virker.
+        exec sh -c "$editor \"\$@\"" "$editor" "$config"
         ;;
     completion)
         [[ $# -eq 1 && ($1 == zsh || $1 == bash) ]] || usage_error "completion takes one argument: zsh or bash"

@@ -21,13 +21,14 @@ ln -s "$PWD/takeoff" ~/.local/bin/takeoff
 echo 'export PATH="$HOME/.local/bin:$PATH"' >>~/.zprofile
 ```
 
-Lag så konfigfila:
+Lag så konfigfila og åpne den:
 
 ```sh
 takeoff init
+takeoff config
 ```
 
-`takeoff init` lager `~/.config/takeoff/config` med forklaring på alle valgene. Alt er kommentert ut, så skriptet gjør ingenting før du kommenterer inn det du vil ha med, for eksempel:
+`takeoff init` lager `~/.config/takeoff/config` med forklaring på alle valgene. `takeoff config` åpner fila i `$VISUAL` eller `$EDITOR`, eller i TextEdit hvis ingen av dem er satt. Alt er kommentert ut, så skriptet gjør ingenting før du kommenterer inn det du vil ha med, for eksempel:
 
 ```bash
 SSH_KEY=~/.ssh/id_ed25519
@@ -57,6 +58,8 @@ takeoff run nais repos   # Kjør bare disse stegene
 takeoff list             # Vis stegene og om de er på
 takeoff list -v          # Vis også hvordan stegene er satt opp
 takeoff init             # Lag konfigfila
+takeoff config           # Åpne konfigfila
+takeoff config path      # Skriv ut hvor konfigfila ligger
 takeoff help             # Vis hjelp
 takeoff completion zsh   # Skriv ut tab-fullføring for zsh eller bash
 ```
