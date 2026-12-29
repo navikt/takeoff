@@ -21,6 +21,13 @@ IFS=$'\n\t'
 config="${TAKEOFF_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/takeoff/config}"
 all_steps=(ssh apps meeting repos nais commands colima update)
 
+# Farger bare i terminalen, og ikke når NO_COLOR er satt (https://no-color.org).
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+    bold=$'\033[1m' dim=$'\033[2m' green=$'\033[32m' blue=$'\033[34m' reset=$'\033[0m'
+else
+    bold='' dim='' green='' blue='' reset=''
+fi
+
 write_config() {
     if [[ -e $config ]]; then
         printf 'Config file already exists, leaving it alone:\n  %s\n' "$config" >&2
@@ -231,10 +238,11 @@ step_details() {
 if [[ $list == 1 ]]; then
     for name in "${all_steps[@]}"; do
         if step_enabled "$name"; then
-            printf '%-10s %-4s # %s\n' "$name" on "$(step_description "$name")"
-            [[ $verbose == 0 ]] || step_details "$name" | sed 's/^/    /'
+            printf '%s%-10s%s %s%-4s%s %s# %s%s\n' "$bold" "$name" "$reset" \
+                "$green" on "$reset" "$blue" "$(step_description "$name")" "$reset"
+            [[ $verbose == 0 ]] || step_details "$name" | sed "s/^/    $dim/; s/\$/$reset/"
         else
-            printf '%-10s %-4s # %s\n' "$name" off "$(step_description "$name")"
+            printf '%s%-10s %-4s # %s%s\n' "$dim" "$name" off "$(step_description "$name")" "$reset"
         fi
     done
     exit 0
@@ -248,11 +256,7 @@ fi
 failed=()
 
 step() {
-    if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
-        printf '\033[1;34m==>\033[0;1m %s\033[0m\n' "$*"
-    else
-        printf '==> %s\n' "$*"
-    fi
+    printf '%s==>%s %s%s\n' "$bold$blue" "$reset$bold" "$*" "$reset"
 }
 
 warn() {

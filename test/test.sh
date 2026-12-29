@@ -124,6 +124,8 @@ run list -v
 check "list -v viser innstillinger" grep -qxF "    app: Microsoft Outlook" "$T/out"
 check "list -v viser møtetidene" grep -qxF "    opens between: 0:00-24:00" "$T/out"
 check "list -v kjører ingenting" nothing_called
+NO_COLOR='' run list --verbose
+check "ingen farger når utskriften ikke går til en terminal" not_contains $'\033'
 
 echo "# Møtet åpnes ikke etter MEETING_UNTIL"
 echo "MEETING_UNTIL=0 REPOS=() COMMANDS=() NAIS=0 COLIMA=0 UPDATE=" >>"$T/config"
