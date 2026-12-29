@@ -76,6 +76,7 @@ takeoff list             # Vis stegene og om de er på
 takeoff list -v          # Vis også hvordan stegene er satt opp
 takeoff init             # Lag konfigfila
 takeoff help             # Vis hjelp
+takeoff completion zsh   # Skriv ut tab-fullføring for zsh eller bash
 ```
 
 ### Kjør bare noen steg
@@ -87,6 +88,16 @@ Stegnavnene står i kolonnen «Steg» over. Steget må fortsatt være skrudd på
 ### Vis stegene
 
 `takeoff list` viser alle stegene, hva de gjør og om de er på eller av i konfigfila, uten å kjøre noe. Med `takeoff list -v` ser du også hvordan hvert steg er satt opp, for eksempel hvilke apper som startes og hvilke repoer som pulles.
+
+### Tab-fullføring
+
+Med tab-fullføring kan du trykke Tab for å fullføre kommandoer og stegnavn. I zsh ser du også hva hvert steg gjør. Legg til denne linja nederst i `~/.zshrc`:
+
+```sh
+source <(takeoff completion zsh)
+```
+
+Bruker du bash, legger du `source <(takeoff completion bash)` i `~/.bashrc` i stedet. Åpne en ny terminal etterpå.
 
 ## Detaljer
 

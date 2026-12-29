@@ -244,6 +244,31 @@ check "--help viser bruk" contains "takeoff init"
 run tull
 check "ukjent kommando gir 2" test "$status" -eq 2
 
+echo "# Tab-fullføring"
+# Kjører fullføringsfunksjonen med ord og markørposisjon, og skriver forslagene.
+complete_bash() {
+    bash -c 'source "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(($# - 1)); _takeoff; echo "${COMPREPLY[*]}"' _ "$T/completion" "$@"
+}
+complete_zsh() {
+    zsh -f -c 'compdef() { :; }
+_describe() { local -a a; a=("${(@P)${@[-1]}}"); print -r -- ${a%%:*}; }
+_values() { shift; print -r -- "$@"; }
+source "$1"; shift; words=("$@"); CURRENT=$#; _takeoff' _ "$T/completion" "$@"
+}
+run completion bash
+cp "$T/out" "$T/completion"
+check "bash: fullfører kommandoer" test "$(complete_bash takeoff l)" = "list"
+check "bash: fullfører stegnavn" test "$(complete_bash takeoff run c)" = "commands colima"
+check "bash: fullfører valg til list" test "$(complete_bash takeoff list -)" = "-v --verbose"
+run completion zsh
+cp "$T/out" "$T/completion"
+check "zsh: gyldig syntaks" zsh -n "$T/completion"
+check "zsh: fullfører kommandoer" test "$(complete_zsh takeoff '')" = "run list init help completion"
+check "zsh: foreslår ikke steg som er valgt" test "$(complete_zsh takeoff run nais update '')" = "ssh apps meeting repos commands colima"
+check "zsh: fullfører valg til list" test "$(complete_zsh takeoff list '')" = "-v --verbose"
+run completion fish
+check "ukjent skall gir 2" test "$status" -eq 2
+
 if ((failures > 0)); then
     echo "$failures test(er) feilet"
     exit 1

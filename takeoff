@@ -8,6 +8,7 @@
 #   takeoff list [-v]       show which steps are on; -v also shows how they are set up
 #   takeoff init            create a config file with explanations to customise
 #   takeoff help            show this text
+#   takeoff completion zsh  print tab completion for zsh (or bash), see the README
 #
 # Steps: ssh apps meeting repos nais commands colima update
 #
@@ -102,6 +103,100 @@ is_step() {
     return 1
 }
 
+step_description() {
+    case $1 in
+        ssh) echo "Add the SSH key to ssh-agent" ;;
+        apps) echo "Start apps that are not already running" ;;
+        meeting) echo "Open the daily meeting within the set hours" ;;
+        repos) echo "Pull git repos, fast-forward only" ;;
+        nais) echo "Connect naisdevice and log in to gcloud and Nais" ;;
+        commands) echo "Run your own commands in your home directory" ;;
+        colima) echo "Start colima (Docker runtime)" ;;
+        update) echo "Update tools with brew or topgrade" ;;
+    esac
+}
+
+print_completion() {
+    local name
+    case $1 in
+        zsh)
+            cat <<'EOF'
+_takeoff() {
+    local -a commands steps used opts
+    local s
+    commands=(
+        'run:run the routine, or only the given steps'
+        'list:show which steps are on'
+        'init:create a config file'
+        'help:show help'
+        'completion:print tab completion for zsh or bash'
+    )
+    steps=(
+EOF
+            for name in "${all_steps[@]}"; do
+                printf "        '%s:%s'\n" "$name" "$(step_description "$name")"
+            done
+            cat <<'EOF'
+    )
+    if ((CURRENT == 2)); then
+        _describe -t commands command commands
+        return
+    fi
+    case $words[2] in
+        run)
+            used=(${words[3,CURRENT-1]})
+            for s in $steps; do
+                ((${used[(Ie)${s%%:*}]})) || opts+=($s)
+            done
+            _describe -t steps step opts
+            ;;
+        list)
+            opts=('-v:also show how each step is set up' '--verbose:also show how each step is set up')
+            _describe -t options option opts
+            ;;
+        completion)
+            ((CURRENT == 3)) && _values shell zsh bash
+            ;;
+    esac
+}
+if ! (($+functions[compdef])); then
+    autoload -Uz compinit
+    compinit
+fi
+compdef _takeoff takeoff
+EOF
+            ;;
+        bash)
+            cat <<'EOF'
+_takeoff() {
+    local cur=${COMP_WORDS[COMP_CWORD]}
+    if ((COMP_CWORD == 1)); then
+        COMPREPLY=($(compgen -W 'run list init help completion' -- "$cur"))
+        return
+    fi
+    case ${COMP_WORDS[1]} in
+        run)
+EOF
+            printf "            COMPREPLY=(\$(compgen -W '%s' -- \"\$cur\"))\n" "$(
+                IFS=' '
+                echo "${all_steps[*]}"
+            )"
+            cat <<'EOF'
+            ;;
+        list) COMPREPLY=($(compgen -W '-v --verbose' -- "$cur")) ;;
+        completion)
+            if ((COMP_CWORD == 2)); then
+                COMPREPLY=($(compgen -W 'zsh bash' -- "$cur"))
+            fi
+            ;;
+    esac
+}
+complete -F _takeoff takeoff
+EOF
+            ;;
+    esac
+}
+
 usage_error() {
     echo "$1 (see: takeoff help)" >&2
     exit 2
@@ -120,6 +215,11 @@ case $command in
     init)
         [[ $# -eq 0 ]] || usage_error "init takes no arguments"
         write_config
+        exit
+        ;;
+    completion)
+        [[ $# -eq 1 && ($1 == zsh || $1 == bash) ]] || usage_error "completion takes one argument: zsh or bash"
+        print_completion "$1"
         exit
         ;;
     run)
@@ -197,19 +297,6 @@ any_enabled() {
         step_enabled "$s" && return 0
     done
     return 1
-}
-
-step_description() {
-    case $1 in
-        ssh) echo "Add the SSH key to ssh-agent" ;;
-        apps) echo "Start apps that are not already running" ;;
-        meeting) echo "Open the daily meeting within the set hours" ;;
-        repos) echo "Pull git repos, fast-forward only" ;;
-        nais) echo "Connect naisdevice and log in to gcloud and Nais" ;;
-        commands) echo "Run your own commands in your home directory" ;;
-        colima) echo "Start colima (Docker runtime)" ;;
-        update) echo "Update tools with brew or topgrade" ;;
-    esac
 }
 
 yes_no() {
